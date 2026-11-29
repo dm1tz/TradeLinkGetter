@@ -9,6 +9,7 @@ using System.ComponentModel;
 using System.Composition;
 using System.Globalization;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System;
 using static ArchiSteamFarm.Steam.Integration.ArchiWebHandler;
@@ -16,20 +17,20 @@ using static ArchiSteamFarm.Steam.Integration.ArchiWebHandler;
 namespace TradeLinkGetter;
 
 [Export(typeof(IPlugin))]
-internal sealed class TradeLinkGetterPlugin : IBotCommand2, IGitHubPluginUpdates {
+internal sealed class TradeLinkGetterPlugin : IBotCommand, IGitHubPluginUpdates {
 	private static readonly Uri TradeOfferURL = new(SteamCommunityURL, "/tradeoffer/new");
 
 	public string Name => nameof(TradeLinkGetterPlugin);
 	public string RepositoryName => "dm1tz/TradeLinkGetter";
 	public Version Version => typeof(TradeLinkGetterPlugin).Assembly.GetName().Version ?? throw new InvalidOperationException(nameof(Version));
 
-	public Task OnLoaded() => Task.CompletedTask;
+	public Task OnLoaded(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
-	public async Task<string?> OnBotCommand(Bot bot, EAccess access, string message, string[] args, ulong steamID = 0) {
+	public async Task<string?> OnBotCommand(Bot bot, EBotUserAccess access, string message, string[] args, ulong steamID = 0, CancellationToken cancellationToken = default) {
 		ArgumentNullException.ThrowIfNull(bot);
 
 		if (!Enum.IsDefined(access)) {
-			throw new InvalidEnumArgumentException(nameof(access), (int) access, typeof(EAccess));
+			throw new InvalidEnumArgumentException(nameof(access), (int) access, typeof(EBotUserAccess));
 		}
 
 		ArgumentException.ThrowIfNullOrEmpty(message);
@@ -52,9 +53,9 @@ internal sealed class TradeLinkGetterPlugin : IBotCommand2, IGitHubPluginUpdates
 		};
 	}
 
-	private static async Task<string?> ResponseTradeLink(Bot bot, EAccess access) {
-		if (access < EAccess.FamilySharing) {
-			return access > EAccess.None ? bot.Commands.FormatBotResponse(Strings.ErrorAccessDenied) : null;
+	private static async Task<string?> ResponseTradeLink(Bot bot, EBotUserAccess access) {
+		if (access < EBotUserAccess.FamilySharing) {
+			return access > EBotUserAccess.None ? bot.Commands.FormatBotResponse(Strings.ErrorAccessDenied) : null;
 		}
 
 		if (!bot.IsConnectedAndLoggedOn) {
@@ -72,7 +73,7 @@ internal sealed class TradeLinkGetterPlugin : IBotCommand2, IGitHubPluginUpdates
 		return bot.Commands.FormatBotResponse($"Trade link: {TradeOfferURL}/?partner={partnerID}&token={tradeToken}");
 	}
 
-	private static async Task<string?> ResponseTradeLink(EAccess access, string botNames, ulong steamID = 0) {
+	private static async Task<string?> ResponseTradeLink(EBotUserAccess access, string botNames, ulong steamID = 0) {
 		ArgumentException.ThrowIfNullOrEmpty(botNames);
 
 		if ((steamID != 0) && !new SteamID(steamID).IsIndividualAccount) {
@@ -82,7 +83,7 @@ internal sealed class TradeLinkGetterPlugin : IBotCommand2, IGitHubPluginUpdates
 		HashSet<Bot>? bots = Bot.GetBots(botNames);
 
 		if ((bots == null) || (bots.Count == 0)) {
-			return access >= EAccess.Owner ? Commands.FormatStaticResponse(string.Format(CultureInfo.CurrentCulture, Strings.BotNotFound, botNames)) : null;
+			return access >= EBotUserAccess.Owner ? Commands.FormatStaticResponse(string.Format(CultureInfo.CurrentCulture, Strings.BotNotFound, botNames)) : null;
 		}
 
 		IList<string?> results = await Utilities.InParallel(bots.Select(bot => ResponseTradeLink(bot, Commands.GetProxyAccess(bot, access, steamID)))).ConfigureAwait(false);
@@ -92,9 +93,9 @@ internal sealed class TradeLinkGetterPlugin : IBotCommand2, IGitHubPluginUpdates
 		return responses.Count > 0 ? string.Join(Environment.NewLine, responses) : null;
 	}
 
-	private static async Task<string?> ResponseTradeToken(Bot bot, EAccess access) {
-		if (access < EAccess.FamilySharing) {
-			return access > EAccess.None ? bot.Commands.FormatBotResponse(Strings.ErrorAccessDenied) : null;
+	private static async Task<string?> ResponseTradeToken(Bot bot, EBotUserAccess access) {
+		if (access < EBotUserAccess.FamilySharing) {
+			return access > EBotUserAccess.None ? bot.Commands.FormatBotResponse(Strings.ErrorAccessDenied) : null;
 		}
 
 		if (!bot.IsConnectedAndLoggedOn) {
@@ -110,7 +111,7 @@ internal sealed class TradeLinkGetterPlugin : IBotCommand2, IGitHubPluginUpdates
 		return bot.Commands.FormatBotResponse($"Trade token: {tradeToken}");
 	}
 
-	private static async Task<string?> ResponseTradeToken(EAccess access, string botNames, ulong steamID = 0) {
+	private static async Task<string?> ResponseTradeToken(EBotUserAccess access, string botNames, ulong steamID = 0) {
 		ArgumentException.ThrowIfNullOrEmpty(botNames);
 
 		if ((steamID != 0) && !new SteamID(steamID).IsIndividualAccount) {
@@ -120,7 +121,7 @@ internal sealed class TradeLinkGetterPlugin : IBotCommand2, IGitHubPluginUpdates
 		HashSet<Bot>? bots = Bot.GetBots(botNames);
 
 		if ((bots == null) || (bots.Count == 0)) {
-			return access >= EAccess.Owner ? Commands.FormatStaticResponse(string.Format(CultureInfo.CurrentCulture, Strings.BotNotFound, botNames)) : null;
+			return access >= EBotUserAccess.Owner ? Commands.FormatStaticResponse(string.Format(CultureInfo.CurrentCulture, Strings.BotNotFound, botNames)) : null;
 		}
 
 		IList<string?> results = await Utilities.InParallel(bots.Select(bot => ResponseTradeToken(bot, Commands.GetProxyAccess(bot, access, steamID)))).ConfigureAwait(false);
@@ -130,9 +131,9 @@ internal sealed class TradeLinkGetterPlugin : IBotCommand2, IGitHubPluginUpdates
 		return responses.Count > 0 ? string.Join(Environment.NewLine, responses) : null;
 	}
 
-	private static string? ResponseVersion(EAccess access) {
-		if (access < EAccess.FamilySharing) {
-			return access > EAccess.None ? Commands.FormatStaticResponse(Strings.ErrorAccessDenied) : null;
+	private static string? ResponseVersion(EBotUserAccess access) {
+		if (access < EBotUserAccess.FamilySharing) {
+			return access > EBotUserAccess.None ? Commands.FormatStaticResponse(Strings.ErrorAccessDenied) : null;
 		}
 
 		return Commands.FormatStaticResponse(string.Format(CultureInfo.CurrentCulture, Strings.BotVersion, nameof(TradeLinkGetterPlugin), typeof(TradeLinkGetterPlugin).Assembly.GetName().Version));
