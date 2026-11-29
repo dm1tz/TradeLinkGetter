@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.0.0](https://github.com/dm1tz/TradeLinkGetter/compare/1.2.2...2.0.0) (2026-11-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* requires ASF V7
+
+### Features
+
+* adapt to ASF V7.0.0.10 ([e1f4d42](https://github.com/dm1tz/TradeLinkGetter/commit/e1f4d42a56ba60d4a87d14b656179d1221016aad))
+
 ## [1.2.2](https://github.com/dm1tz/TradeLinkGetter/compare/1.2.1...1.2.2) (2026-09-20)
 
 
